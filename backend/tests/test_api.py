@@ -94,3 +94,41 @@ def test_mensaje_se_guarda_pero_listar_con_sentimiento_responde_503(client):
     assert respuesta_post.status_code == 200
     assert respuesta_post.json()["ok"] is True
     assert respuesta_get.status_code == 503
+
+
+# ─── Topes de mensajes: la API es pública y los mensajes viven en RAM ───
+
+
+def test_mensajes_por_cliente_tienen_tope(client, monkeypatch):
+    monkeypatch.setattr(db, "_mensajes", {})
+    monkeypatch.setattr(db, "MAX_MENSAJES_POR_CLIENTE", 3)
+    id_cliente = _primer_customer_id()
+
+    for _ in range(3):
+        ok = client.post(f"/cliente/{id_cliente}/mensaje", json={"texto": "Mensaje de prueba"})
+        assert ok.status_code == 200
+
+    excedido = client.post(f"/cliente/{id_cliente}/mensaje", json={"texto": "Uno más"})
+    assert excedido.status_code == 429
+    assert len(db.obtener_mensajes(id_cliente)) == 3
+
+
+def test_mensajes_totales_tienen_tope(client, monkeypatch):
+    monkeypatch.setattr(db, "_mensajes", {})
+    monkeypatch.setattr(db, "MAX_MENSAJES_TOTAL", 2)
+    ids = sorted(db._clientes)[:3]
+
+    assert client.post(f"/cliente/{ids[0]}/mensaje", json={"texto": "Mensaje uno"}).status_code == 200
+    assert client.post(f"/cliente/{ids[1]}/mensaje", json={"texto": "Mensaje dos"}).status_code == 200
+    assert client.post(f"/cliente/{ids[2]}/mensaje", json={"texto": "Mensaje tres"}).status_code == 429
+
+
+def test_error_500_no_filtra_el_detalle_interno(client, cliente_ejemplo, monkeypatch):
+    def _falla(_datos):
+        raise RuntimeError("detalle-interno-secreto")
+
+    monkeypatch.setattr("app.main.churn_model.predecir_churn", _falla)
+    respuesta = client.post("/predict/churn", json=cliente_ejemplo)
+
+    assert respuesta.status_code == 500
+    assert "detalle-interno-secreto" not in respuesta.text
