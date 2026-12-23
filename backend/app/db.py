@@ -17,6 +17,9 @@ _clientes: dict = {}
 _ids_ordenados: list[int] = []  # se ordenan una vez al cargar, no en cada página
 _mensajes: dict[int, list[str]] = {}
 
+MAX_MENSAJES_POR_CLIENTE = 50
+MAX_MENSAJES_TOTAL = 2000
+
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 FULL_CSV = DATA_DIR / "customer_churn_dataset-training-master.csv"
 SAMPLE_CSV = DATA_DIR / "sample_clientes.csv"
@@ -57,7 +60,18 @@ def listar_clientes(pagina: int, por_pagina: int, filtro_id: str = "") -> tuple[
     ]
     return clientes, len(ids)
 
+class LimiteMensajesError(Exception):
+    """Se alcanzó el tope de mensajes (por cliente o en total)."""
+
+
 def guardar_mensaje(id_cliente: int, texto: str):
+    # La API es pública y los mensajes viven en RAM (Render free: 512 MB): sin
+    # tope, un bucle de POST llena la memoria y tumba el servicio. El tope por
+    # cliente también acota el costo del GET, que analiza cada mensaje.
+    if sum(len(m) for m in _mensajes.values()) >= MAX_MENSAJES_TOTAL:
+        raise LimiteMensajesError("Se alcanzó el límite total de mensajes")
+    if len(_mensajes.get(id_cliente, [])) >= MAX_MENSAJES_POR_CLIENTE:
+        raise LimiteMensajesError("Se alcanzó el límite de mensajes de este cliente")
     _mensajes.setdefault(id_cliente, []).append(texto)
 
 def obtener_mensajes(id_cliente: int) -> list[str]:

@@ -24,7 +24,14 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app import churn_model, sentiment_liviano, sentiment_model
 from app import db as db_module
-from app.db import buscar_cliente, cargar_clientes, guardar_mensaje, listar_clientes, obtener_mensajes
+from app.db import (
+    LimiteMensajesError,
+    buscar_cliente,
+    cargar_clientes,
+    guardar_mensaje,
+    listar_clientes,
+    obtener_mensajes,
+)
 from app.features import CONTRACT_OPTIONS, GENDER_OPTIONS, SUBSCRIPTION_OPTIONS
 from app.schemas import (
     ChurnPrediction,
@@ -129,7 +136,7 @@ def predict_churn(cliente: ClienteInput) -> dict:
         return churn_model.predecir_churn(cliente.model_dump())
     except Exception as exc:  # noqa: BLE001
         logger.exception("Error prediciendo churn")
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise HTTPException(status_code=500, detail="Error interno al predecir el churn") from exc
 
 
 @app.post("/predict/sentimiento", response_model=SentimientoPrediction)
@@ -143,7 +150,7 @@ def predict_sentimiento(payload: SentimientoInput) -> dict:
         return sentiment_model.predecir_sentimiento(payload.texto)
     except Exception as exc:  # noqa: BLE001
         logger.exception("Error prediciendo sentimiento")
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise HTTPException(status_code=500, detail="Error interno al analizar el sentimiento") from exc
 
 
 @app.post("/predict/sentimiento/liviano", response_model=SentimientoPrediction)
@@ -157,7 +164,7 @@ def predict_sentimiento_liviano(payload: SentimientoInput) -> dict:
         return sentiment_liviano.predecir_sentimiento(payload.texto)
     except Exception as exc:  # noqa: BLE001
         logger.exception("Error prediciendo sentimiento (liviano)")
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise HTTPException(status_code=500, detail="Error interno al analizar el sentimiento") from exc
 
 
 def modelo_de_sentimiento_activo():
@@ -201,7 +208,10 @@ def churn_por_id(id_cliente: int):
 def agregar_mensaje(id_cliente: int, payload: MensajeInput):
     if not buscar_cliente(id_cliente):
         raise HTTPException(status_code=404, detail=f"Cliente {id_cliente} no encontrado")
-    guardar_mensaje(id_cliente, payload.texto)
+    try:
+        guardar_mensaje(id_cliente, payload.texto)
+    except LimiteMensajesError as exc:
+        raise HTTPException(status_code=429, detail=str(exc)) from exc
     return {"ok": True, "total_mensajes": len(obtener_mensajes(id_cliente))}
 
 @app.get("/cliente/{id_cliente}/mensajes", response_model=MensajesSentimientoResponse)
