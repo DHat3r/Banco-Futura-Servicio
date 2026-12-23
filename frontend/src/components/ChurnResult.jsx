@@ -24,6 +24,14 @@ export default function ChurnResult({ resultado, error }) {
             </div>
           </div>
 
+          {/* Refuerzo visual: el porcentaje y el nivel ya están en texto arriba. */}
+          <div className="medidor" aria-hidden="true">
+            <span
+              className={`medidor__relleno medidor__relleno--${TONO_POR_NIVEL[resultado.nivel_riesgo]}`}
+              style={{ width: `${Math.round(resultado.prob_churn * 100)}%` }}
+            />
+          </div>
+
           <h3 className="result__subtitle">Factores que más influyeron</h3>
           <ul className="ledger">
             {resultado.factores_principales.map((f) => (
