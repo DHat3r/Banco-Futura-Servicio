@@ -285,6 +285,124 @@ body {
   color: var(--ink-soft);
 }
 
+/* ---------- resumen de cartera ---------- */
+
+.cifras {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 16px 0 24px;
+}
+
+.cifra {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 12px 14px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.cifra dt {
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.cifra dd {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.cifra dd small {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.cifra--alerta dd {
+  color: var(--risk-alto);
+}
+
+.cola {
+  list-style: none;
+  margin: 0 0 24px;
+  padding: 0;
+  border-top: 1px solid var(--border);
+}
+
+.cola li {
+  border-bottom: 1px solid var(--border);
+}
+
+.cola__fila {
+  display: grid;
+  grid-template-columns: 4.5em 5.5em 3.5em minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 6px;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+/* En una lista, el sello redondo repetido pesa demasiado: acá es una etiqueta. */
+.cola__fila .stamp {
+  justify-self: start;
+  width: auto;
+  height: auto;
+  padding: 2px 8px;
+  border-width: 1px;
+  border-radius: 3px;
+  transform: none;
+}
+
+.cola__fila .stamp::before {
+  display: none;
+}
+
+.cola__fila:hover,
+.cola__fila[aria-current="true"] {
+  background: var(--surface-raised);
+}
+
+.cola__fila:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+.cola__id {
+  font-weight: 600;
+}
+
+.cola__motivo {
+  color: var(--ink-soft);
+}
+
+@media (max-width: 600px) {
+  .cifras {
+    grid-template-columns: 1fr;
+  }
+
+  .cola__fila {
+    grid-template-columns: 4.5em 5.5em minmax(0, 1fr) auto;
+    row-gap: 4px;
+  }
+
+  .cola__motivo {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
 /* ---------- panel ---------- */
 
 .panel {

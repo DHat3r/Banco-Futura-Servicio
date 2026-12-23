@@ -37,7 +37,7 @@ notebooks/  (exploración: BERT, primeras pruebas)             ▼
 | `notebooks/` | Exploración inicial: XGBoost y BERT aplicados al churn |
 | `databricks/` | Pipeline medallion y los dos modelos, orquestados por un Job ([detalles](databricks/README.md)) |
 | `backend/` | API REST que sirve el modelo de churn y el de sentimiento |
-| `frontend/` | Interfaz que junta ambas señales para priorizar clientes: evaluación de un cliente, análisis de un mensaje y la cartera de clientes paginada |
+| `frontend/` | Interfaz que junta ambas señales para priorizar clientes: evaluación de un cliente, análisis de un mensaje, resumen de la cartera con cola de atención (probabilidad de abandono x gasto) y la lista paginada |
 | `docs/` | Documentación de la entrega API + frontend ([detalles](docs/entrega-api-frontend.md)) |
 
 ## Demo en línea

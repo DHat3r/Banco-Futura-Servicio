@@ -1,10 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { churnPorId, agregarMensaje, obtenerCartera, obtenerMensajesCliente } from "../api.js";
-import { ETIQUETAS_CONTRATO } from "../constants.js";
+import { ETIQUETAS_CONTRATO, dinero } from "../constants.js";
+import CarteraResumen from "./CarteraResumen.jsx";
 import ChurnResult from "./ChurnResult.jsx";
 import Stamp from "./Stamp.jsx";
-
-const dinero = new Intl.NumberFormat("es-CL", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 
 export default function ClientePanel({ apiArriba }) {
   const [idCliente, setIdCliente] = useState(null);
@@ -18,6 +17,21 @@ export default function ClientePanel({ apiArriba }) {
   const [error, setError] = useState(null);
   const [avisoMensajes, setAvisoMensajes] = useState(null);
   const [loading, setLoading] = useState(false);
+  const fichaRef = useRef(null);
+  const irALaFicha = useRef(false);
+
+  // La cola de atención está lejos de la ficha: al elegir desde ahí, la página baja hasta ella.
+  useEffect(() => {
+    if (!churnData || !irALaFicha.current) return;
+    irALaFicha.current = false;
+    const sinAnimacion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    fichaRef.current?.scrollIntoView({ behavior: sinAnimacion ? "auto" : "smooth", block: "start" });
+  }, [churnData]);
+
+  function elegirDesdeLaCola(id) {
+    irALaFicha.current = true;
+    seleccionarCliente(id);
+  }
 
   // La cartera se pide cuando la API ya respondió (si está despertando, fallaría).
   // El filtro espera 300 ms sin teclear antes de consultar, para no pedir una página por cada tecla.
@@ -94,6 +108,10 @@ export default function ClientePanel({ apiArriba }) {
       <div className="panel__eyebrow">Expediente 03</div>
       <h2 className="panel__title">Cartera de clientes</h2>
       <p className="panel__hint">Elige un cliente para ver su ficha de riesgo y sus mensajes.</p>
+
+      <CarteraResumen apiArriba={apiArriba} idElegido={idCliente} onElegir={elegirDesdeLaCola} />
+
+      <h3 className="result__subtitle">Todos los clientes</h3>
 
       <div className="busqueda">
         <input
@@ -196,7 +214,12 @@ export default function ClientePanel({ apiArriba }) {
 
       {loading && <p className="panel__hint">Cargando la ficha…</p>}
       {error && <p className="error-text">{error}</p>}
-      {churnData && <ChurnResult resultado={churnData} />}
+      {churnData && (
+        <div ref={fichaRef}>
+          <p className="panel__eyebrow">Cliente {idCliente}</p>
+          <ChurnResult resultado={churnData} />
+        </div>
+      )}
 
       {churnData && (
         <div style={{ marginTop: "1.5rem" }}>
