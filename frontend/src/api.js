@@ -80,3 +80,16 @@ export async function obtenerMensajesCliente(id_cliente) {
   if (!res.ok) throw new Error(data?.detail || `Error ${res.status}`);
   return data;
 }
+
+export async function obtenerResumenCartera() {
+  const res = await fetch(`${API_URL}/cartera/resumen`);
+  if (!res.ok) throw new Error(`No se pudo cargar el resumen de la cartera (error ${res.status})`);
+  return res.json();
+}
+
+// Los clientes a contactar primero, ya ordenados por la API.
+export async function obtenerRankingCartera() {
+  const res = await fetch(`${API_URL}/cartera/ranking`);
+  if (!res.ok) throw new Error(`No se pudo cargar la cola de atención (error ${res.status})`);
+  return res.json();
+}

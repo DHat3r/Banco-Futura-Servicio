@@ -22,7 +22,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
-from app import churn_model, sentiment_liviano, sentiment_model
+from app import cartera, churn_model, sentiment_liviano, sentiment_model
 from app import db as db_module
 from app.db import (
     LimiteMensajesError,
@@ -71,6 +71,12 @@ def cargar_modelos() -> None:
                     len(db_module._clientes), list(db_module._clientes.keys())[:5])
     except Exception as e:
         logger.error("Error cargando clientes: %s", e)
+
+    # Después del modelo y de los clientes, porque necesita ambos.
+    try:
+        cartera.calcular()
+    except Exception:  # noqa: BLE001
+        logger.exception("Resumen de cartera no disponible")
 
 
 @asynccontextmanager
@@ -193,6 +199,24 @@ def cartera_de_clientes(
         "total_paginas": max(1, -(-total // CLIENTES_POR_PAGINA)),
         "clientes": clientes,
     }
+
+
+def _cartera_calculada():
+    if cartera.resumen() is None:
+        raise HTTPException(status_code=503, detail="El resumen de la cartera no está disponible")
+
+
+@app.get("/cartera/resumen")
+def resumen_de_cartera() -> dict:
+    _cartera_calculada()
+    return cartera.resumen()
+
+
+@app.get("/cartera/ranking")
+def ranking_de_cartera(limite: int = Query(10, ge=1, le=cartera.MAXIMO_RANKING)) -> dict:
+    """Clientes a contactar primero: ordenados por probabilidad de abandono x gasto total."""
+    _cartera_calculada()
+    return {"clientes": cartera.ranking(limite)}
 
 
 @app.get("/cliente/{id_cliente}/churn", response_model=ChurnPrediction)

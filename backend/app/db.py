@@ -36,6 +36,12 @@ def cargar_clientes():
     _clientes = df.set_index("CustomerID").to_dict(orient="index")
     _ids_ordenados = sorted(int(id_cliente) for id_cliente in _clientes)
 
+def tabla_de_clientes() -> pd.DataFrame:
+    """Todos los clientes como tabla, ordenados por ID (la usa el cálculo de la cartera)."""
+    return pd.DataFrame(
+        [_clientes[i] for i in _ids_ordenados], index=pd.Index(_ids_ordenados, name="id")
+    )
+
 def buscar_cliente(id_cliente: int) -> dict | None:
     return _clientes.get(id_cliente)
 

@@ -19,3 +19,7 @@ export const VALORES_INICIALES_CLIENTE = {
   subscription_type: "Standard",
   contract_length: "Annual",
 };
+
+export const TONO_POR_NIVEL = { BAJO: "bajo", MEDIO: "medio", ALTO: "alto" };
+
+export const dinero = new Intl.NumberFormat("es-CL", { style: "currency", currency: "USD", maximumFractionDigits: 0 });

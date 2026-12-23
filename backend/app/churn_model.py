@@ -60,12 +60,56 @@ def metricas_modelo() -> dict | None:
     return _metrics
 
 
-def _nivel_riesgo(prob: float) -> str:
+def nivel_riesgo(prob: float) -> str:
     if prob <= 0.40:
         return "BAJO"
     if prob <= 0.70:
         return "MEDIO"
     return "ALTO"
+
+
+def _nombres_de_columnas(preprocessor) -> list[str]:
+    """Nombres de las columnas que ve XGBoost, en el mismo orden que los valores SHAP."""
+    cat_names = preprocessor.named_transformers_["cat"].named_steps["onehot"].get_feature_names_out(
+        ["Gender", "subscription_type", "contract_length"]
+    )
+    return [
+        "Age", "Tenure", "usage_frequency", "support_calls", "payment_delay",
+        "total_spend", "last_interaction", "support_calls_per_tenure",
+        "spend_per_tenure", "risk_score_flags",
+    ] + list(cat_names)
+
+
+def _describir_factor(nombre: str, impacto: float, fila: pd.Series) -> dict:
+    base = next((f for f in ALL_FEATURES if nombre == f or nombre.startswith(f + "_")), nombre)
+    valor = fila[base] if base in fila.index else nombre.split("_")[-1]
+    return {
+        "feature": base,
+        "feature_label": FEATURE_LABELS_ES.get(base, base),
+        "impacto": round(float(impacto), 4),
+        "valor_cliente": str(valor),
+    }
+
+
+def probabilidades_en_lote(filas: pd.DataFrame) -> list[float]:
+    """Probabilidad de abandono de muchas filas (ya con las features derivadas) en una sola pasada."""
+    if _pipeline is None:
+        raise ModeloNoEntrenadoError("El modelo de churn no está cargado todavía.")
+    return [float(p) for p in _pipeline.predict_proba(filas[ALL_FEATURES])[:, 1]]
+
+
+def motivos_principales(filas: pd.DataFrame) -> list[dict | None]:
+    """Por fila, el factor que más SUBE el riesgo según SHAP (None si ninguno lo sube)."""
+    if _pipeline is None or _explainer is None:
+        raise ModeloNoEntrenadoError("El modelo de churn no está cargado todavía.")
+    preprocessor = _pipeline.named_steps["preprocessor"]
+    valores = _explainer.shap_values(preprocessor.transform(filas[ALL_FEATURES]))
+    nombres = _nombres_de_columnas(preprocessor)
+    motivos = []
+    for posicion, impactos in enumerate(valores):
+        nombre, impacto = max(zip(nombres, impactos), key=lambda par: par[1])
+        motivos.append(_describir_factor(nombre, impacto, filas.iloc[posicion]) if impacto > 0 else None)
+    return motivos
 
 
 def predecir_churn(cliente: dict, top_n: int = 4) -> dict:
@@ -75,18 +119,11 @@ def predecir_churn(cliente: dict, top_n: int = 4) -> dict:
     row = build_inference_row(cliente)
 
     prob_churn = float(_pipeline.predict_proba(row)[0, 1])
-    nivel = _nivel_riesgo(prob_churn)
+    nivel = nivel_riesgo(prob_churn)
 
     preprocessor = _pipeline.named_steps["preprocessor"]
     row_processed = preprocessor.transform(row)
-    cat_names = preprocessor.named_transformers_["cat"].named_steps["onehot"].get_feature_names_out(
-        ["Gender", "subscription_type", "contract_length"]
-    )
-    feature_names = [
-        "Age", "Tenure", "usage_frequency", "support_calls", "payment_delay",
-        "total_spend", "last_interaction", "support_calls_per_tenure",
-        "spend_per_tenure", "risk_score_flags",
-    ] + list(cat_names)
+    feature_names = _nombres_de_columnas(preprocessor)
 
     shap_values = _explainer.shap_values(row_processed)[0]
 
@@ -94,16 +131,7 @@ def predecir_churn(cliente: dict, top_n: int = 4) -> dict:
         zip(feature_names, shap_values), key=lambda x: abs(x[1]), reverse=True
     )[:top_n]
 
-    factores_out = []
-    for feat_name, impacto in factores:
-        base_feat = next((f for f in ALL_FEATURES if feat_name == f or feat_name.startswith(f + "_")), feat_name)
-        valor = row.iloc[0][base_feat] if base_feat in row.columns else feat_name.split("_")[-1]
-        factores_out.append({
-            "feature": base_feat,
-            "feature_label": FEATURE_LABELS_ES.get(base_feat, base_feat),
-            "impacto": round(float(impacto), 4),
-            "valor_cliente": str(valor),
-        })
+    factores_out = [_describir_factor(nombre, impacto, row.iloc[0]) for nombre, impacto in factores]
 
     return {
         "prob_churn": round(prob_churn, 4),

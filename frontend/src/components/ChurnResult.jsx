@@ -1,6 +1,5 @@
+import { TONO_POR_NIVEL } from "../constants.js";
 import Stamp from "./Stamp.jsx";
-
-const TONO_POR_NIVEL = { BAJO: "bajo", MEDIO: "medio", ALTO: "alto" };
 
 export default function ChurnResult({ resultado, error }) {
   return (
